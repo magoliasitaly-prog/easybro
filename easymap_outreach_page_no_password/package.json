@@ -1,0 +1,12 @@
+{
+  "name": "easymap-outreach-page",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "pages:dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public --project-name easymap-outreach-page"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

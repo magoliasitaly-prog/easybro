@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>EasyMap Outreach Sender</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f4ef;
+      color: #171717;
+    }
+    body { margin: 0; padding: 28px; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 30px; }
+    h2 { margin: 0 0 12px; font-size: 20px; }
+    p { line-height: 1.5; }
+    .muted { color: #666; }
+    .panel {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 18px;
+      padding: 18px;
+      margin: 16px 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #444;
+    }
+    input, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #cfcfcf;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      background: #fff;
+    }
+    textarea {
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    button {
+      border: 0;
+      background: #111;
+      color: #fff;
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.secondary { background: #e9e9e9; color: #111; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #fff; }
+    th, td { border-bottom: 1px solid #eee; text-align: left; padding: 9px; font-size: 14px; vertical-align: top; }
+    th { color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .ok { color: #176b2c; font-weight: 800; }
+    .bad { color: #9b1c1c; font-weight: 800; }
+    .pending { color: #777; font-weight: 700; }
+    .pill { display: inline-block; border-radius: 999px; padding: 6px 10px; background: #eee; margin-right: 6px; font-size: 13px; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #f7f7f7; padding: 12px; border: 1px solid #e5e5e5; border-radius: 12px; }
+    @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } body { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>EasyMap Outreach Sender</h1>
+    <div class="muted">No password version. Separate Cloudflare Pages project.</div>
+
+    <div class="panel">
+      <h2>Email settings</h2>
+      <div class="grid">
+        <div>
+          <label>From</label>
+          <input value="EasyMap Studio <studio@easymap.uk>" readonly />
+        </div>
+        <div>
+          <label>Reply-To</label>
+          <input value="magoliasitaly@gmail.com" readonly />
+        </div>
+      </div>
+
+      <label>Subject</label>
+      <input id="subject" value="A small tool for architectural diagrams" />
+
+      <label>Email body</label>
+      <textarea id="body">Hi,
+
+I hope you don't mind me reaching out.
+
+I'm the person behind EasyMap, a small browser-based tool built for architects.
+
+We've been building it to help create clean, presentation-ready site analysis diagrams, strategy graphics and axonometric studies in one click — without rebuilding everything in Illustrator.
+
+I'm not asking for a call or trying to sell anything.
+
+I was simply hoping you might have 30 seconds to take a quick look at what we've built.
+
+If it doesn't look useful, that's completely fine. But if it does, I'd genuinely love to hear what you think.
+
+https://easymap.uk
+
+Thank you,
+EasyMap</textarea>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>Send test</h2>
+        <label>Test email</label>
+        <input id="testEmail" value="magoliasitaly@gmail.com" />
+        <div class="actions">
+          <button onclick="sendTest()">Send test</button>
+        </div>
+        <pre id="testResult"></pre>
+      </div>
+
+      <div class="panel">
+        <h2>Recipients</h2>
+        <p class="muted">Paste CSV. Required headers: email,company. Optional: opening_line.</p>
+        <textarea id="csvBox" style="min-height:160px;">email,company,opening_line
+ask@asmallstudio.co.uk,A Small Studio,I came across your studio while looking at small practices working across architecture and urban projects.</textarea>
+        <div class="actions">
+          <button onclick="loadRecipients()">Load recipients</button>
+          <button class="secondary" onclick="clearRecipients()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Send</h2>
+      <div>
+        <span class="pill" id="countPill">0 loaded</span>
+        <span class="pill">Delay: 8 seconds/email</span>
+      </div>
+      <div class="actions">
+        <button onclick="sendAll()" id="sendAllBtn">Send all loaded</button>
+        <button class="secondary" onclick="downloadLog()">Download log CSV</button>
+      </div>
+      <div id="tableWrap"></div>
+    </div>
+  </div>
+
+<script>
+  let recipients = [];
+  let logRows = [];
+
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/).filter(Boolean);
+    if (!lines.length) return [];
+    const headers = splitCSVLine(lines.shift()).map(h => h.trim().toLowerCase());
+
+    return lines.map((line, idx) => {
+      const cells = splitCSVLine(line);
+      const obj = { id: idx + 1, email: "", company: "", opening_line: "", status: "pending", result: "" };
+      headers.forEach((h, i) => obj[h] = (cells[i] || "").trim());
+      obj.email = (obj.email || "").trim().toLowerCase();
+      obj.company = (obj.company || "").trim();
+      obj.opening_line = (obj.opening_line || "").trim();
+      return obj;
+    }).filter(r => r.email);
+  }
+
+  function splitCSVLine(line) {
+    const cells = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
+      else if (ch === '"') inQuotes = !inQuotes;
+      else if (ch === "," && !inQuotes) { cells.push(current); current = ""; }
+      else current += ch;
+    }
+    cells.push(current);
+    return cells;
+  }
+
+  function loadRecipients() {
+    recipients = parseCSV(document.getElementById("csvBox").value);
+    renderTable();
+  }
+
+  function clearRecipients() {
+    recipients = [];
+    logRows = [];
+    renderTable();
+  }
+
+  function finalBody(row) {
+    const base = document.getElementById("body").value.trim();
+    if (!row.opening_line) return base;
+    return row.opening_line + "\n\n" + base;
+  }
+
+  async function sendOne(row) {
+    const payload = {
+      to: row.email,
+      subject: document.getElementById("subject").value.trim(),
+      text: finalBody(row)
+    };
+
+    const res = await fetch("/api/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || !data.success) {
+      throw new Error(JSON.stringify(data));
+    }
+
+    return data;
+  }
+
+  async function sendTest() {
+    const email = document.getElementById("testEmail").value.trim();
+    const testRow = { email, company: "Test", opening_line: "" };
+    document.getElementById("testResult").textContent = "Sending...";
+    try {
+      const data = await sendOne(testRow);
+      document.getElementById("testResult").textContent = "SUCCESS\n" + JSON.stringify(data, null, 2);
+    } catch (e) {
+      document.getElementById("testResult").textContent = "ERROR\n" + e.message;
+    }
+  }
+
+  async function sendAll() {
+    if (!recipients.length) return alert("Load recipients first.");
+    if (!confirm(`Send ${recipients.length} emails now?`)) return;
+
+    const btn = document.getElementById("sendAllBtn");
+    btn.disabled = true;
+
+    for (const row of recipients) {
+      if (row.status === "sent") continue;
+      row.status = "sending";
+      row.result = "";
+      renderTable();
+
+      try {
+        const data = await sendOne(row);
+        row.status = "sent";
+        row.result = JSON.stringify(data);
+        logRows.push({ email: row.email, company: row.company, status: "sent", response: JSON.stringify(data).replaceAll("\n", " ") });
+      } catch (e) {
+        row.status = "failed";
+        row.result = e.message;
+        logRows.push({ email: row.email, company: row.company, status: "failed", response: e.message.replaceAll("\n", " ") });
+      }
+
+      renderTable();
+      if (row !== recipients[recipients.length - 1]) await sleep(8000);
+    }
+
+    btn.disabled = false;
+  }
+
+  function renderTable() {
+    document.getElementById("countPill").textContent = `${recipients.length} loaded`;
+    if (!recipients.length) {
+      document.getElementById("tableWrap").innerHTML = "<p class='muted'>No recipients loaded.</p>";
+      return;
+    }
+
+    const rows = recipients.map(r => {
+      const cls = r.status === "sent" ? "ok" : r.status === "failed" ? "bad" : "pending";
+      return `<tr>
+        <td>${escapeHtml(r.company)}</td>
+        <td>${escapeHtml(r.email)}</td>
+        <td class="${cls}">${escapeHtml(r.status)}</td>
+        <td><pre>${escapeHtml(r.result || "")}</pre></td>
+      </tr>`;
+    }).join("");
+
+    document.getElementById("tableWrap").innerHTML = `
+      <table>
+        <thead><tr><th>Company</th><th>Email</th><th>Status</th><th>Result</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  function downloadLog() {
+    const header = "email,company,status,response\n";
+    const lines = logRows.map(r => [csvCell(r.email), csvCell(r.company), csvCell(r.status), csvCell(r.response)].join(",")).join("\n");
+    const blob = new Blob([header + lines], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "easymap_outreach_log.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function csvCell(v) { return `"${String(v || "").replaceAll('"', '""')}"`; }
+  function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+    }[m]));
+  }
+  renderTable();
+</script>
+</body>
+</html>
